@@ -64,7 +64,7 @@ def _resolve_spec(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="crop", description="CROP Mathematical Discovery CLI.")
+    parser = argparse.ArgumentParser(prog="idra", description="Idra Mathematical Discovery CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_conj = sub.add_parser("conjecture", help="Sample random domain-safe conjectures.")

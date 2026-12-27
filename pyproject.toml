@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "crop-math-ai"
 version = "0.1.0"
-description = "Neuro-symbolic Conjecture-Refute-Optimize-Prove engine for spectral and extremal graph theory."
+description = "Idra (from Arabic Idrak) — zero-hallucination neuro-symbolic mathematical AI for spectral graph theory and calculus."
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26.0",
@@ -21,6 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
+idra = "src.cli:main"
 crop = "src.cli:main"
 
 [project.optional-dependencies]

@@ -21,15 +21,15 @@ class ConceptEntry:
 
 
 MATH_CONCEPTS: tuple[ConceptEntry, ...] = (
-    # --- CROP Engine ---
+    # --- Idra Platform ---
     ConceptEntry(
         key="crop_engine",
-        title="CROP Neuro-Symbolic Architecture",
-        level="CROP Engine",
-        aliases=("what is crop", "how does crop work", "about crop", "crop ai", "who are you"),
-        latex=r"\text{CROP} = \text{Controller} \to \{\text{Chat}, \text{Narrator}, \text{20M Math}\} \xrightarrow{\text{50-dp}} \text{Verified Truth}",
+        title="Idra Neuro-Symbolic Architecture",
+        level="Idra Platform",
+        aliases=("what is idra", "how does idra work", "about idra", "idra ai", "what is crop", "how does crop work", "about crop", "crop ai", "who are you"),
+        latex=r"\text{Idra} = \text{Controller} \to \{\text{Chat}, \text{Narrator}, \text{20M Specialists}\} \xrightarrow{\text{50-dp}} \text{Verified Truth}",
         summary=(
-            "CROP (Conjecture-Refute-Optimize-Prove) is a modular neuro-symbolic AI engine. "
+            "Idra (from Arabic Idrak / إدراك, perception and deep understanding) is a modular neuro-symbolic mathematical AI platform. "
             "Every mathematical claim passes through deterministic verification (SymPy proof steps or 50-digit mpmath counterexamples) so neural intuition never hallucinates."
         ),
         intuition="Neural networks propose conjectures, proof tactics, and candidate graphs; deterministic math kernels act as an unbreakable referee.",

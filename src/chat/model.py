@@ -316,10 +316,10 @@ class ChatBrain:
                 "domain": "conversation",
                 "translator_source": "identity_guard",
                 "latex": "",
-                "spec_summary": "CROP Identity & Policy",
+                "spec_summary": "Idra Identity & Policy",
                 "explanation": guarded["reply"],
                 "thought_steps": [
-                    "Matched CROP identity and confidentiality policy",
+                    "Matched Idra identity and confidentiality policy",
                     "Returned verified response directly",
                 ],
             }
@@ -343,7 +343,7 @@ class ChatBrain:
             )
         elif any(w in low for w in ("help", "what can you do", "commands", "how to use", "examples")):
             msg = (
-                "I'm CROP — a friendly math and reasoning research model. Here are a few things you can try:\n\n"
+                "I'm Idra — a friendly math and reasoning research model. Here are a few things you can try:\n\n"
                 "• Plot any function interactively (e.g. `plot sin(x) * exp(-x/5) from 0 to 12`)\n"
                 "• Solve equations, derivatives, integrals, limits, and matrices (e.g. `integral of sin(x) from 0 to pi`)\n"
                 "• Prove or disprove graph-theory statements with 50-digit precision\n"
@@ -353,8 +353,8 @@ class ChatBrain:
         else:
             greet = (
                 neural_draft
-                if (neural_draft and "crop" in neural_draft.lower() and not history)
-                else "Hey there! I'm CROP — ask me any math question, plot a function, or test a theorem."
+                if (neural_draft and any(tok in neural_draft.lower() for tok in ("idra", "crop")) and not history)
+                else "Hey there! I'm Idra — ask me any math question, plot a function, or test a theorem."
             )
             msg = (
                 f"{greet}\n\n"

@@ -34,7 +34,7 @@ _SIMPLE_CHAT_RE = re.compile(
     r"^(?:(?:hi|hello|hey|heya|yo|sup|what'?s\s+up|whats\s+up|how\s+are\s+(?:you|u)|how\s+r\s+u"
     r"|how'?s\s+it\s+going|hows\s+it\s+going|good\s+(?:morning|afternoon|evening|night)"
     r"|thanks?|thank\s+you|thx|ok|okay|got\s+it|cool|nice|awesome"
-    r"|bye|goodbye|see\s+ya|help|what\s+can\s+you\s+do)(?:\s+crop(?:\s+ai)?)?)[!?.~\s]*$",
+    r"|bye|goodbye|see\s+ya|help|what\s+can\s+you\s+do)(?:\s+(?:idra|crop)(?:\s+ai)?)?)[!?.~\s]*$",
     flags=re.IGNORECASE,
 )
 
@@ -239,10 +239,10 @@ class LocalLanguageBrain(ChatBrain):
                 "domain": "conversation",
                 "translator_source": "identity_guard",
                 "latex": "",
-                "spec_summary": "CROP Identity & Policy",
+                "spec_summary": "Idra Identity & Policy",
                 "explanation": guarded["reply"],
                 "thought_steps": [
-                    "Matched CROP identity and confidentiality policy",
+                    "Matched Idra identity and confidentiality policy",
                     "Returned verified response directly",
                 ],
             }

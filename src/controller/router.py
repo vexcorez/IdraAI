@@ -27,7 +27,7 @@ from src.narrator.translator import (
 
 _CONVERSATIONAL_HEAD_RE = re.compile(
     r"^(?:"
-    r"(?:hey|hi|hello)(?:\s+there)?(?:\s+crop(?:\s+ai)?)?[,!:\s—-]*"
+    r"(?:hey|hi|hello)(?:\s+there)?(?:\s+(?:idra|crop)(?:\s+ai)?)?[,!:\s—-]*"
     r"|(?:i['’]?m|im|i am)\s+(?:studying|preparing|working)[^—:?.,!]*[,!:\s—-]*"
     r"|(?:quick|small|random)?\s*(?:homework|exam|test|study)\s+(?:check|question|help)[,!:\s—-]*"
     r"|(?:please\s+)?(?:can|could|would)\s+you\s+(?:check|tell\s+me|verify|help(?:\s+me)?(?:\s+with)?)\s*"
@@ -82,7 +82,7 @@ _CLASS_TAG_MAP: dict[str, str] = {
 }
 
 _CHAT_TRIGGER_RE = re.compile(
-    r"^(?:hi|hello|hey(?:\s+crop)?|yo|sup|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|help|who\s+are\s+you|what\s+can\s+you\s+do|how\s+are\s+you)\b",
+    r"^(?:hi|hello|hey(?:\s+(?:idra|crop))?|yo|sup|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|help|who\s+are\s+you|what\s+can\s+you\s+do|how\s+are\s+you)\b",
     flags=re.IGNORECASE,
 )
 
@@ -98,6 +98,13 @@ _MATH_SIGNAL_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
+
+_TUTORING_QUERY_RE = re.compile(
+    r"\b(?:teach\s+me|how\s+to\s+(?:integrate|differentiate|solve|prove|factor|find|compute|do)"
+    r"|how\s+do\s+(?:you|i|we)\s+(?:integrate|differentiate|solve|prove|factor|find|compute)"
+    r"|help\s+me\s+understand|explain\s+how\s+to)\b",
+    flags=re.IGNORECASE,
+)
 
 _CLAIM_INTENT_RE = re.compile(
     r"(?:<=|>=|<|>|=|[+*/^]"
@@ -193,6 +200,9 @@ class ControllerRouter:
 
         if match_identity_or_guard(raw, model_key=model_choice) is not None:
             return "CHAT", "identity_guard", raw, "default"
+
+        if _TUTORING_QUERY_RE.search(low) and not re.search(r"[=<>+\-*/^0-9\[\]]", raw):
+            return "CHAT", "tutoring_chat", raw, "default"
 
         cleaned, tone = extract_math_claim(raw)
         has_wrapper = cleaned.lower().rstrip("?.!") != raw.lower().rstrip("?.!") and len(cleaned) >= 4
@@ -437,8 +447,8 @@ class ControllerRouter:
                 "latex": "",
                 "spec_summary": "Outside verified scope",
                 "explanation": (
-                    "That open problem is outside what CROP's verification engine can formally check today, "
-                    "and CROP never guesses or fabricates mathematical results.\n\n"
+                    "That open problem is outside what Idra's verification engine can formally check today, "
+                    "and Idra never guesses or fabricates mathematical results.\n\n"
                     "Try asking me to plot a function, solve algebra/calculus, inspect a matrix, or prove/disprove a graph conjecture."
                 ),
                 "thought_steps": [
@@ -469,7 +479,22 @@ class ControllerRouter:
             return res
 
         if route == "GENERAL_MATH":
-            res = solve_general_math(claim)
+            try:
+                res = solve_general_math(claim)
+            except DSLParseError:
+                if not re.search(r"[=<>+\-*/^0-9\[\]]", raw):
+                    res = _call_with_supported_kwargs(
+                        self.chat_brain.respond_chat,
+                        raw,
+                        history=history,
+                        effort=effort,
+                        model_key=model_choice,
+                    )
+                    res["route"] = "CHAT"
+                    res["route_source"] = "general_math_chat_fallback"
+                    res["elapsed_sec"] = round(time.perf_counter() - t0, 2)
+                    return res
+                raise
             res["route"] = "GENERAL_MATH"
             res["route_source"] = route_source
             res["elapsed_sec"] = round(time.perf_counter() - t0, 2)

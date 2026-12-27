@@ -72,7 +72,7 @@ function buildLatexDocument(msg) {
     '\\documentclass[11pt]{article}',
     '\\usepackage{amsmath,amssymb}',
     '\\begin{document}',
-    `\\section*{CROP Verified Result (${verdict})}`,
+    `\\section*{Idra Verified Result (${verdict})}`,
     formula,
     body,
     meta.length ? `\n\\paragraph{Verification Details}\n${meta.join(' \\\\ ')}` : '',
@@ -200,7 +200,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `crop_${msg.status || 'result'}.tex`;
+    a.download = `idra_${msg.status || 'result'}.tex`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -366,7 +366,7 @@ export default function App() {
           loading: false,
           status: 'conjectures',
           discoverySessionId: snap.id,
-          explanation: `Started **${snap.title}** (${snap.mode} mode). CROP is mining, proving, and refuting conjectures in the background—click into the session anytime to inspect live math, proofs, and counterexamples.`,
+          explanation: `Started **${snap.title}** (${snap.mode} mode). Idra is mining, proving, and refuting conjectures in the background—click into the session anytime to inspect live math, proofs, and counterexamples.`,
           thought_steps: [
             `Allotted time: ${snap.minutes_allotted} min`,
             `Mode: ${snap.mode}`,
@@ -651,8 +651,8 @@ export default function App() {
       <aside className="crop-sidebar">
         <div className="sidebar-top">
           <div className="brand-row">
-            <img src="/crop-logo.svg" alt="CROP logo" className="brand-logo" />
-            <span className="brand-name">CROP</span>
+            <img src="/crop-logo.svg" alt="Idra logo" className="brand-logo" />
+            <span className="brand-name">Idra</span>
           </div>
 
           <button type="button" className="new-chat-btn" onClick={startNewChat}>
@@ -758,7 +758,7 @@ export default function App() {
                       brightness={48}
                       opacity={0.92}
                     >
-                      <img src="/crop-logo.svg" alt="CROP" className="hero-logo" />
+                      <img src="/crop-logo.svg" alt="Idra" className="hero-logo" />
                     </GlassSurface>
                   </div>
                   <h1 className="hero-title">What can I help you solve?</h1>
