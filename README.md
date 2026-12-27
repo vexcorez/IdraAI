@@ -6,7 +6,7 @@
 
 **Zero-Hallucination Neuro-Symbolic Mathematical AI**
 
-*Named after the Arabic word **Idrak (إدراك)** — perception, comprehension, and deep understanding.*
+*Named after the Arabic word **Idrak (إدراك)**. perception, comprehension, and deep understanding.*
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-1f2328?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.4%2B-1f2328?style=flat-square&logo=pytorch&logoColor=white)](src/model/transformer.py)
