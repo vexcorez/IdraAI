@@ -154,13 +154,14 @@ class LocalLanguageBrain(ChatBrain):
         history_turns: int = 4,
         use_adapter: bool = True,
         conversational: bool = False,
+        model_key: str = "euler-3.2",
     ) -> str | None:
         if not self.load():
             return None
         tok = self._hf_tokenizer
         mdl = self._hf_model
         assert tok is not None and mdl is not None
-        sys_prompt = build_conversational_system_prompt() if conversational else CROP_SYSTEM_PROMPT
+        sys_prompt = build_conversational_system_prompt(model_key=model_key) if conversational else CROP_SYSTEM_PROMPT
         msgs: list[dict[str, str]] = [{"role": "system", "content": sys_prompt}]
         if history and history_turns > 0:
             for turn in history[-history_turns:]:
@@ -228,9 +229,10 @@ class LocalLanguageBrain(ChatBrain):
         history: list[dict[str, str]] | None = None,
         *,
         effort: str = "Medium",
+        model_key: str = "euler-3.2",
     ) -> dict[str, Any]:
         """Use CROP identity guard and simple-chat fast path first, then Qwen2.5-0.5B sanitized chat."""
-        guarded = match_identity_or_guard(query)
+        guarded = match_identity_or_guard(query, model_key=model_key)
         if guarded is not None:
             return {
                 "status": "chat",
@@ -246,7 +248,7 @@ class LocalLanguageBrain(ChatBrain):
             }
 
         if len(query.split()) <= 6 and _SIMPLE_CHAT_RE.search(query.strip()):
-            return super().respond_chat(query, history=history)
+            return super().respond_chat(query, history=history, model_key=model_key)
 
         cfg = _LANGUAGE_EFFORT.get(effort, _LANGUAGE_EFFORT["Medium"])
         reply = self._generate_hf(
@@ -256,6 +258,7 @@ class LocalLanguageBrain(ChatBrain):
             history_turns=cfg["history_turns"],
             use_adapter=False,
             conversational=True,
+            model_key=model_key,
         )
         safe_reply = sanitize_chat_output(reply) if reply else None
         if safe_reply:

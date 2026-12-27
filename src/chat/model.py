@@ -301,9 +301,15 @@ class ChatBrain:
         decoded = self.tokenizer.decode(out_ids)
         return decoded if len(decoded) >= 8 else None
 
-    def respond_chat(self, query: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
-        """Handle greetings, small talk, and CROP identity rules without fabricating math."""
-        guarded = match_identity_or_guard(query)
+    def respond_chat(
+        self,
+        query: str,
+        history: list[dict[str, str]] | None = None,
+        *,
+        model_key: str = "euler-3.2",
+    ) -> dict[str, Any]:
+        """Handle greetings, small talk, and per-model CROP identity rules without fabricating math."""
+        guarded = match_identity_or_guard(query, model_key=model_key)
         if guarded is not None:
             return {
                 "status": "chat",

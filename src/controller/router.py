@@ -170,7 +170,13 @@ class ControllerRouter:
         except DSLParseError:
             return False
 
-    def classify_route(self, query: str, *, effort: str = "Medium") -> tuple[str, str, str, str]:
+    def classify_route(
+        self,
+        query: str,
+        *,
+        effort: str = "Medium",
+        model_choice: str = "euler-3.2",
+    ) -> tuple[str, str, str, str]:
         """Determine (route, route_source, extracted_claim, tone_hint) with deterministic safety guards."""
         raw = query.strip()
         low = raw.lower()
@@ -185,7 +191,7 @@ class ControllerRouter:
         if low.startswith(("/conjecture", "/audit", "/prove", "/disprove")):
             return "GRAPH_MATH", "deterministic_guard", raw, "default"
 
-        if match_identity_or_guard(raw) is not None:
+        if match_identity_or_guard(raw, model_key=model_choice) is not None:
             return "CHAT", "identity_guard", raw, "default"
 
         cleaned, tone = extract_math_claim(raw)
@@ -417,7 +423,7 @@ class ControllerRouter:
         if not raw:
             raise ValueError("Question cannot be empty.")
 
-        route, route_source, claim, tone = self.classify_route(raw, effort=effort)
+        route, route_source, claim, tone = self.classify_route(raw, effort=effort, model_choice=model_choice)
         if on_progress is not None:
             on_progress({"stage": "route", "route": route, "route_source": route_source})
 
@@ -443,7 +449,13 @@ class ControllerRouter:
             }
 
         if route == "CHAT":
-            res = _call_with_supported_kwargs(self.chat_brain.respond_chat, raw, history=history, effort=effort)
+            res = _call_with_supported_kwargs(
+                self.chat_brain.respond_chat,
+                raw,
+                history=history,
+                effort=effort,
+                model_key=model_choice,
+            )
             res["route"] = "CHAT"
             res["route_source"] = route_source
             res["elapsed_sec"] = round(time.perf_counter() - t0, 2)
