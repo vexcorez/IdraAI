@@ -44,7 +44,7 @@ Switch specialists live in the Web UI model picker (**`Euler 3.2`**, **`Leibniz 
 ## Architecture
 
 <div align="center">
-  <img src="docs/assets/crop-architecture-flowchart.jpg" alt="Idra Neuro-Symbolic Generator-Verifier Architecture" width="100%" />
+  <img src="docs/assets/idra-architecture-flowchart.jpg" alt="Idra Generator-Verifier Discovery Architecture" width="100%" />
 </div>
 
 1. **Front Gate (`ControllerRouter`):** Separates natural conversation & tutoring from verifiable math, enforces per-model identity/confidentiality guards, and dispatches to the active specialist.
@@ -89,8 +89,8 @@ Switch specialists live in the Web UI model picker (**`Euler 3.2`**, **`Leibniz 
 Requires **Python 3.11+** (CPU runs out of the box; GPU optional for training).
 
 ```bash
-git clone https://github.com/vexcorez/CROP.git
-cd CROP
+git clone https://github.com/vexcorez/IdraAI.git
+cd IdraAI
 python -m venv .venv
 
 # Windows PowerShell:
@@ -181,6 +181,6 @@ idra/
   author       = {Abu Harrah, Ali},
   title        = {Idra: Zero-Hallucination Neuro-Symbolic Mathematical AI for Graph Theory and Calculus},
   year         = {2026},
-  url          = {https://github.com/vexcorez/CROP}
+  url          = {https://github.com/vexcorez/IdraAI}
 }
 ```
