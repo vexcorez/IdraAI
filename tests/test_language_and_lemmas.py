@@ -8,7 +8,11 @@ from pathlib import Path
 from src.dsl.tokenizer import encode_conjecture, parse_relation_prefix
 from src.kernel.lemma_bank import LemmaBank
 from src.language.dataset import build_lora_sft_dataset
-from src.language.engine import LocalLanguageBrain, check_narration_consistent
+from src.language.engine import (
+    LocalLanguageBrain,
+    _default_hf_cache_dir,
+    check_narration_consistent,
+)
 from src.language.train_lora import train_lora_language_brain
 from src.narrator.translator import (
     NarratorBrain,
@@ -125,3 +129,67 @@ def test_lemma_bank_promotion_and_messy_english_normalizer_gate(tmp_path: Path) 
     parsed_spec, src = nb_good.english_to_spec("can spectral radius beat 1.5 avg deg??? idk")
     assert src == "llm_normalized_verified"
     assert parsed_spec.graph_class == "CLASS_CONN"
+
+
+def test_language_brain_fast_paths_and_effort_scaling(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Simple greetings and Low-effort paths skip _generate_hf, while High effort passes scaled max_tokens."""
+    brain = LocalLanguageBrain(adapter_dir=None)
+    calls: list[dict[str, object]] = []
+
+    def _spy_generate_hf(
+        user_prompt: str,
+        max_tokens: int | None = None,
+        *,
+        history: list[dict[str, str]] | None = None,
+        history_turns: int = 4,
+        use_adapter: bool = True,
+        conversational: bool = False,
+    ) -> str:
+        calls.append(
+            {
+                "prompt": user_prompt,
+                "max_tokens": max_tokens,
+                "history_turns": history_turns,
+                "use_adapter": use_adapter,
+                "conversational": conversational,
+            }
+        )
+        return "This verified inequality bounds the spectral radius cleanly."
+
+    monkeypatch.setattr(brain, "_generate_hf", _spy_generate_hf)
+
+    for greeting in ("hello!", "thanks", "how are you"):
+        res = brain.respond_chat(greeting)
+        assert res["status"] == "chat"
+    assert len(calls) == 0
+
+    concept_low = brain.explain_concept("What is Mantel's theorem?", effort="Low")
+    assert concept_low["status"] == "concept"
+    assert len(calls) == 0
+
+    receipt = {
+        "status": "proved",
+        "domain": "graph_theory",
+        "latex": r"\bar{d} \le \lambda_1",
+        "spec_summary": "Average degree <= spectral radius",
+        "explanation": "Proved true.",
+        "thought_steps": ["Proved in ProofEnv"],
+    }
+    wrapped_low = brain.wrap_verified_receipt(receipt, effort="Low")
+    assert wrapped_low["status"] == "proved"
+    assert len(calls) == 0
+
+    wrapped_high = brain.wrap_verified_receipt(receipt, effort="High")
+    assert wrapped_high["status"] == "proved"
+    assert len(calls) == 1
+    assert calls[0]["max_tokens"] == 96
+
+
+def test_default_hf_cache_dir_prefers_repo_cache_and_respects_env(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Verify HuggingFace cache redirects inside repo .cache/huggingface unless HF_HOME is explicitly set."""
+    monkeypatch.delenv("HF_HOME", raising=False)
+    default_dir = _default_hf_cache_dir()
+    assert default_dir.parts[-2:] == (".cache", "huggingface")
+
+    monkeypatch.setenv("HF_HOME", "D:/custom_hf_cache")
+    assert str(_default_hf_cache_dir()).replace("\\", "/") == "D:/custom_hf_cache"

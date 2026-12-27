@@ -36,6 +36,7 @@ from src.kernel.invariants_exact import compute_tier2
 from src.kernel.invariants_fast import compute_tier1
 from src.kernel.predicates import PREDICATES
 from src.language.engine import LocalLanguageBrain
+from src.model.registry import list_registered_models, resolve_model_alias
 from src.model.transformer import CROPModelConfig, CROPTransformer
 from src.narrator.model import NarratorConfig, NarratorTransformer
 from src.narrator.translator import NarratorBrain, deterministic_english_to_spec
@@ -177,6 +178,7 @@ class CROPEngineState:
             "total_params": math_p + ctrl_p + chat_p + nar_p,
             "detected_checkpoints": self.scan_checkpoints(),
             "discovery_counts": {k: len(v) for k, v in logs.items()},
+            "models": list_registered_models(self.repo_root),
         }
 
     def load_weights(
@@ -269,7 +271,7 @@ class CROPEngineState:
             raise ValueError("Question cannot be empty.")
 
         effort = str(payload.get("effort", "Medium"))
-        model_choice = str(payload.get("model", "crop-20m"))
+        model_choice = resolve_model_alias(str(payload.get("model", "euler-3.2")))
         use_ctrl = self.controller_model if model_choice != "kernel-only" else None
         use_chat = self.chat_model if model_choice != "kernel-only" else None
         use_nar = self.narrator_model if model_choice != "kernel-only" else None

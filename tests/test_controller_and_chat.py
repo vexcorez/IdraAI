@@ -12,7 +12,7 @@ from src.controller.model import (
     ControllerNet,
     ControllerTokenizer,
 )
-from src.controller.router import ControllerRouter
+from src.controller.router import _EFFORT_CONFIG, ControllerRouter
 
 
 def test_controller_and_chat_models_bf16() -> None:
@@ -131,3 +131,51 @@ def test_conversational_phrases_never_route_to_out_of_scope() -> None:
     tutte = ControllerRouter(chat_brain=ChatBrain()).handle("What is the Tutte polynomial?")
     assert tutte["route"] == "CONCEPT"
     assert tutte["status"] == "out_of_scope"
+
+
+def test_conversational_math_mentions_route_to_chat_not_graph_math() -> None:
+    """Conversational messages mentioning calculus/graph theory must route to CHAT without normalization."""
+    norm_calls = 0
+
+    class _SpyChatBrain(ChatBrain):
+        def normalize_math_question(self, _text: str) -> str:
+            nonlocal norm_calls
+            norm_calls += 1
+            return "invalid"
+
+    router = ControllerRouter(chat_brain=_SpyChatBrain())
+    prompts = (
+        "isn't that calculus, aren't you for graph theory?",
+        "I thought you only did graph theory not calculus",
+        "do you prefer trees or bipartite graphs?",
+    )
+    for msg in prompts:
+        res = router.handle(msg, effort="Medium")
+        assert res["route"] == "CHAT"
+        assert res["status"] == "chat"
+    assert norm_calls == 0
+
+
+def test_effort_levels_scale_budgets_and_node_schedules() -> None:
+    """Higher UI effort levels must strictly increase search budgets, graph orders, and effort forwarding."""
+    low = _EFFORT_CONFIG["Low"]
+    max_cfg = _EFFORT_CONFIG["Max"]
+    assert low["simulations"] < max_cfg["simulations"]
+    assert low["max_generations"] < max_cfg["max_generations"]
+    assert max(low["node_schedule"]) < max(max_cfg["node_schedule"])
+    assert low["allow_llm_normalizer"] is False
+    assert max_cfg["allow_llm_normalizer"] is True
+
+    seen_efforts: list[str] = []
+
+    class _EffortSpyChat(ChatBrain):
+        def respond_chat(
+            self, query: str, history: list[dict[str, str]] | None = None, *, effort: str = "Medium"
+        ) -> dict[str, object]:
+            seen_efforts.append(effort)
+            return super().respond_chat(query, history=history)
+
+    router = ControllerRouter(chat_brain=_EffortSpyChat())
+    router.handle("hi there", effort="Low")
+    router.handle("isn't that calculus?", effort="Max")
+    assert seen_efforts == ["Low", "Max"]

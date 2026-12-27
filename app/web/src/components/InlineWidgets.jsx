@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import katex from 'katex';
-import RichMathText from './RichMathText';
+import RichMathText, { renderKatex } from './RichMathText';
 import './InlineWidgets.css';
 
 const PLOT_W = 640;
@@ -320,12 +319,7 @@ function ProofStepsWidget({ widget }) {
       </div>
       <div className="iw-steps">
         {steps.map((st, idx) => {
-          let html = st.goal_latex || '';
-          try {
-            html = katex.renderToString(st.goal_latex || '', { throwOnError: false, displayMode: false });
-          } catch {
-            html = st.goal_latex || '';
-          }
+          const html = st.goal_latex ? renderKatex(st.goal_latex, false) : '';
           return (
             <div key={idx} className="iw-step">
               <span className="iw-step-num">{st.step === 0 ? '•' : st.step}</span>
@@ -377,12 +371,7 @@ function ConjectureListWidget({ widget, onAsk }) {
       </div>
       <div className="iw-conj-list">
         {items.map((item, idx) => {
-          let html = item.latex || '';
-          try {
-            html = katex.renderToString(item.latex || '', { throwOnError: false, displayMode: false });
-          } catch {
-            html = item.latex || '';
-          }
+          const html = item.latex ? renderKatex(item.latex, false) : '';
           return (
             <div key={idx} className="iw-conj-row">
               <div className="iw-conj-main">

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
 import {
   Cancel01Icon,
   ChartLineData01Icon,
@@ -17,7 +16,7 @@ import InlineWidgets from './components/InlineWidgets';
 import MagicBento from './components/MagicBento';
 import MagneticSurface from './components/MagneticSurface';
 import PromptBar from './components/PromptBar';
-import RichMathText from './components/RichMathText';
+import RichMathText, { renderKatex } from './components/RichMathText';
 import SearchVisualizer from './components/SearchVisualizer';
 import ThoughtLine from './components/ThoughtLine';
 
@@ -39,7 +38,8 @@ const CROP_COMMANDS = [
 ];
 
 const CROP_MODELS = [
-  { key: 'crop-20m', name: 'CROP AI', tag: 'Full' },
+  { key: 'euler-3.2', name: 'Euler 3.2', tag: 'Graph Theory' },
+  { key: 'leibniz-1.0', name: 'Leibniz 1.0', tag: 'Calculus' },
   { key: 'kernel-only', name: 'Exact Kernel', tag: 'Direct' }
 ];
 
@@ -57,13 +57,7 @@ const HUMAN_CLASS = {
 };
 
 function KatexBlock({ tex }) {
-  const html = useMemo(() => {
-    try {
-      return katex.renderToString(tex || '', { throwOnError: false, displayMode: true });
-    } catch {
-      return tex || '';
-    }
-  }, [tex]);
+  const html = useMemo(() => renderKatex(tex, true), [tex]);
   return <div className="katex-render" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -466,7 +460,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: q,
-          model: model?.key || 'crop-20m',
+          model: model?.key || 'euler-3.2',
           effort: effort || 'Medium',
           history: recentHistory
         }),
@@ -972,7 +966,7 @@ export default function App() {
                 sources={GRAPH_SOURCES}
                 commands={CROP_COMMANDS}
                 models={CROP_MODELS}
-                defaultModel="crop-20m"
+                defaultModel="euler-3.2"
                 efforts={EFFORT_LEVELS}
                 defaultEffort="Medium"
                 busy={busy}

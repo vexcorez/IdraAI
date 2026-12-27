@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
+import { renderKatex } from './RichMathText';
 import './GraphLab.css';
 
 const QUICK_CLAIMS = [
@@ -13,39 +13,33 @@ const QUICK_CLAIMS = [
 const INV_LABELS = {
   N: 'Vertices (n)',
   M: 'Edges (m)',
-  D_MAX: 'Max Degree (Delta)',
-  D_MIN: 'Min Degree (delta)',
-  D_AVG: 'Average Degree',
-  LAM_1: 'Spectral Radius (lambda_1)',
-  LAM_2: '2nd Eigenvalue (lambda_2)',
-  LAM_N: 'Smallest Eigenvalue (lambda_n)',
-  MU_2: 'Algebraic Conn. (mu_2)',
-  MU_N: 'Largest Laplacian (mu_n)',
+  D_MAX: 'Max Degree (Δ)',
+  D_MIN: 'Min Degree (δ)',
+  D_AVG: 'Average Degree (d̄)',
+  LAM_1: 'Spectral Radius (λ₁)',
+  LAM_2: '2nd Eigenvalue (λ₂)',
+  LAM_N: 'Smallest Eigenvalue (λₙ)',
+  MU_2: 'Algebraic Conn. (μ₂)',
+  MU_N: 'Largest Laplacian (μₙ)',
   ENERGY: 'Graph Energy E(G)',
   SPEC_GAP: 'Spectral Gap',
   DIAM: 'Diameter D(G)',
   RAD: 'Radius r(G)',
-  WIENER: 'Wiener Index',
-  RANDIC: 'Randic Index',
-  HARMONIC: 'Harmonic Index',
-  ZAGREB_1: '1st Zagreb Index',
-  MATCHING: 'Matching nu(G)',
-  TRIANGLES: 'Triangles',
-  ALPHA: 'Independence alpha(G)',
-  OMEGA: 'Clique omega(G)',
-  CHI: 'Chromatic chi(G)',
-  DOM: 'Domination gamma(G)',
+  WIENER: 'Wiener Index W(G)',
+  RANDIC: 'Randić Index R(G)',
+  HARMONIC: 'Harmonic Index H(G)',
+  ZAGREB_1: '1st Zagreb M₁(G)',
+  MATCHING: 'Matching ν(G)',
+  TRIANGLES: 'Triangles T(G)',
+  ALPHA: 'Independence α(G)',
+  OMEGA: 'Clique ω(G)',
+  CHI: 'Chromatic χ(G)',
+  DOM: 'Domination γ(G)',
   ZERO_FORCE: 'Zero Forcing Z(G)'
 };
 
 function ClaimKatex({ tex }) {
-  const html = useMemo(() => {
-    try {
-      return katex.renderToString(tex || '', { throwOnError: false, displayMode: false });
-    } catch {
-      return tex || '';
-    }
-  }, [tex]);
+  const html = useMemo(() => renderKatex(tex, false), [tex]);
   return <span className="gl-katex" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -296,7 +290,7 @@ export default function GraphLab({ onAskInChat }) {
               className="gl-claim-input"
               value={claim}
               onChange={e => setClaim(e.target.value)}
-              placeholder="Test any conjecture on this graph (e.g. lambda_1 <= sqrt(m))"
+              placeholder="Test any conjecture on this graph (e.g. spectral radius <= sqrt(m))"
             />
             <button type="submit" className="gl-btn-primary" disabled={loading}>
               {loading ? 'Checking…' : 'Evaluate on G'}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 import time
 from collections.abc import Callable
@@ -56,12 +57,17 @@ _OUT_OF_SCOPE_TOPICS: tuple[str, ...] = (
     "birch and swinnerton",
 )
 
+_EFFORT_CONFIG: dict[str, dict[str, Any]] = {
+    "Low": {"simulations": 32, "max_generations": 5, "node_schedule": (4, 6, 8), "allow_llm_normalizer": False},
+    "Medium": {"simulations": 64, "max_generations": 10, "node_schedule": (4, 6, 8, 10), "allow_llm_normalizer": True},
+    "High": {"simulations": 96, "max_generations": 15, "node_schedule": (4, 6, 8, 10, 12), "allow_llm_normalizer": True},
+    "Extra": {"simulations": 128, "max_generations": 20, "node_schedule": (4, 6, 8, 10, 12, 14), "allow_llm_normalizer": True},
+    "Max": {"simulations": 192, "max_generations": 25, "node_schedule": (4, 6, 8, 10, 12, 14, 16), "allow_llm_normalizer": True},
+}
+
 _EFFORT_BUDGET: dict[str, tuple[int, int]] = {
-    "Low": (32, 5),
-    "Medium": (64, 10),
-    "High": (96, 15),
-    "Extra": (128, 20),
-    "Max": (192, 25),
+    level: (int(cfg["simulations"]), int(cfg["max_generations"]))
+    for level, cfg in _EFFORT_CONFIG.items()
 }
 
 _CLASS_TAG_MAP: dict[str, str] = {
@@ -91,6 +97,28 @@ _MATH_SIGNAL_RE = re.compile(
     r"|greater\s+than|exceed|plot|sqrt|sin|cos|tan|log|ln)\b)",
     flags=re.IGNORECASE,
 )
+
+
+_CLAIM_INTENT_RE = re.compile(
+    r"(?:<=|>=|<|>|=|[+*/^]"
+    r"|\b(?:at\s+most|at\s+least|less\s+than|greater\s+than|exceeds?|never\s+exceeds?"
+    r"|bounded\s+(?:above|below)|prove|disprove|verify|check\s+if|always\s+holds?"
+    r"|integral\s+of|integrate|derivative\s+of|differentiate|limit\s+of|solve|factor|expand|simplify|plot"
+    r"|determinant\s+of|eigenvalues?\s+of|inverse\s+of|beat\s+\d)\b)",
+    flags=re.IGNORECASE,
+)
+
+
+def _call_with_supported_kwargs(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Invoke a chat-brain method forwarding only keyword arguments its signature accepts."""
+    try:
+        params = inspect.signature(fn).parameters
+        if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return fn(*args, **kwargs)
+        filtered = {k: v for k, v in kwargs.items() if k in params}
+        return fn(*args, **filtered)
+    except (ValueError, TypeError):
+        return fn(*args)
 
 
 def extract_math_claim(query: str) -> tuple[str, str]:
@@ -142,10 +170,11 @@ class ControllerRouter:
         except DSLParseError:
             return False
 
-    def classify_route(self, query: str) -> tuple[str, str, str, str]:
+    def classify_route(self, query: str, *, effort: str = "Medium") -> tuple[str, str, str, str]:
         """Determine (route, route_source, extracted_claim, tone_hint) with deterministic safety guards."""
         raw = query.strip()
         low = raw.lower()
+        effort_cfg = _EFFORT_CONFIG.get(effort, _EFFORT_CONFIG["Medium"])
 
         if any(topic in low for topic in _OUT_OF_SCOPE_TOPICS):
             return "OUT_OF_SCOPE", "deterministic_guard", raw, "default"
@@ -176,25 +205,20 @@ class ControllerRouter:
                     return route, "neural", cleaned, tone
             return route, "deterministic_guard", cleaned, tone
 
-        concept = lookup_concept(raw)
-        if concept is not None and any(
+        is_def_query = any(
             k in low for k in ("what is", "what are", "explain", "define", "who are", "how does", "intuition", "tell me about")
-        ):
+        )
+        concept = lookup_concept(raw)
+        if concept is not None and (is_def_query or len(raw.split()) <= 5):
             return "CONCEPT", "neural" if self.controller_model else "deterministic_guard", raw, tone
 
         if _CHAT_TRIGGER_RE.match(low) or len(raw.split()) <= 3 and not re.search(r"[=<>+\-*/^]", low):
             return "CHAT", "neural" if self.controller_model else "deterministic_guard", raw, tone
 
-        if concept is not None:
-            return "CONCEPT", "neural" if self.controller_model else "deterministic_guard", raw, tone
-
         has_math_signal = bool(_MATH_SIGNAL_RE.search(low))
         if not has_math_signal:
             return "CHAT", "deterministic_guard", raw, tone
 
-        is_def_query = any(
-            k in low for k in ("what is", "what are", "explain", "define", "intuition", "tell me about")
-        )
         if self.controller_model is not None:
             pred, conf = self.controller_model.predict(raw, self.controller_tokenizer)
             if conf >= 0.65 and pred == "CHAT":
@@ -202,11 +226,9 @@ class ControllerRouter:
             if conf >= 0.65 and pred == "CONCEPT" and is_def_query:
                 return "CONCEPT", "neural", raw, tone
 
+        has_claim_intent = bool(_CLAIM_INTENT_RE.search(low))
         norm_fn = getattr(self.chat_brain, "normalize_math_question", None)
-        if callable(norm_fn) and re.search(
-            r"(?:<=|>=|<|>|=|\beigenvalue|\bdegree|\bgraph|\bintegral|\bderivative|\bplot|\bsolve|\bmatrix|\bsqrt|\bexceed)",
-            low,
-        ):
+        if callable(norm_fn) and effort_cfg["allow_llm_normalizer"] and has_claim_intent:
             rewritten = norm_fn(raw)
             if isinstance(rewritten, str) and _is_rewrite_faithful(raw, rewritten):
                 if can_handle_general_math(rewritten):
@@ -217,8 +239,10 @@ class ControllerRouter:
         if is_def_query:
             return "CONCEPT", "deterministic_guard", raw, tone
 
-        # Fall back to Narrator/Graph parser (returns clean DSLParseError if invalid math)
-        return "GRAPH_MATH", "deterministic_guard", raw, tone
+        if has_claim_intent:
+            return "GRAPH_MATH", "deterministic_guard", raw, tone
+
+        return "CHAT", "conversational_fallback", raw, tone
 
     def _run_graph_math(
         self,
@@ -226,12 +250,16 @@ class ControllerRouter:
         *,
         effort: str = "Medium",
         model_choice: str = "crop-20m",
+        allow_normalizer: bool = True,
         on_progress: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         import numpy as np
 
         t0 = time.perf_counter()
-        sims, gens = _EFFORT_BUDGET.get(effort, (64, 10))
+        effort_cfg = _EFFORT_CONFIG.get(effort, _EFFORT_CONFIG["Medium"])
+        sims = int(effort_cfg["simulations"])
+        gens = int(effort_cfg["max_generations"])
+        node_schedule = tuple(effort_cfg["node_schedule"])
         use_math = self.math_model if model_choice != "kernel-only" else None
         use_nar = self.narrator_brain.model if (model_choice != "kernel-only") else None
 
@@ -341,7 +369,7 @@ class ControllerRouter:
 
         norm_fn = (
             getattr(self.chat_brain, "normalize_math_question", None)
-            if model_choice != "kernel-only"
+            if (allow_normalizer and effort_cfg["allow_llm_normalizer"] and model_choice != "kernel-only")
             else None
         )
         nar = NarratorBrain(
@@ -356,6 +384,7 @@ class ControllerRouter:
             math_model=use_math,
             simulations=sims,
             max_generations=gens,
+            node_schedule=node_schedule,
             on_progress=on_progress,
         )
         res["domain"] = "graph_theory"
@@ -388,7 +417,7 @@ class ControllerRouter:
         if not raw:
             raise ValueError("Question cannot be empty.")
 
-        route, route_source, claim, tone = self.classify_route(raw)
+        route, route_source, claim, tone = self.classify_route(raw, effort=effort)
         if on_progress is not None:
             on_progress({"stage": "route", "route": route, "route_source": route_source})
 
@@ -414,17 +443,14 @@ class ControllerRouter:
             }
 
         if route == "CHAT":
-            try:
-                res = self.chat_brain.respond_chat(raw, history=history)
-            except TypeError:
-                res = self.chat_brain.respond_chat(raw)
+            res = _call_with_supported_kwargs(self.chat_brain.respond_chat, raw, history=history, effort=effort)
             res["route"] = "CHAT"
             res["route_source"] = route_source
             res["elapsed_sec"] = round(time.perf_counter() - t0, 2)
             return res
 
         if route == "CONCEPT":
-            res = self.chat_brain.explain_concept(raw)
+            res = _call_with_supported_kwargs(self.chat_brain.explain_concept, raw, effort=effort)
             res["route"] = "CONCEPT"
             res["route_source"] = route_source
             res["elapsed_sec"] = round(time.perf_counter() - t0, 2)
@@ -437,14 +463,28 @@ class ControllerRouter:
             res["elapsed_sec"] = round(time.perf_counter() - t0, 2)
             return res
 
+        is_slash = raw.lower().startswith(("/conjecture", "/audit", "/prove", "/disprove"))
+        allow_norm = is_slash and route_source != "llm_normalized_guard"
+
         if route == "HYBRID":
             is_gen = can_handle_general_math(claim)
             receipt = (
                 solve_general_math(claim)
                 if is_gen
-                else self._run_graph_math(claim, effort=effort, model_choice=model_choice, on_progress=on_progress)
+                else self._run_graph_math(
+                    claim,
+                    effort=effort,
+                    model_choice=model_choice,
+                    allow_normalizer=allow_norm,
+                    on_progress=on_progress,
+                )
             )
-            wrapped = self.chat_brain.wrap_verified_receipt(receipt, tone_hint=tone)
+            wrapped = _call_with_supported_kwargs(
+                self.chat_brain.wrap_verified_receipt,
+                receipt,
+                tone_hint=tone,
+                effort=effort,
+            )
             wrapped["route"] = "HYBRID"
             wrapped["route_source"] = route_source
             wrapped["extracted_claim"] = claim
@@ -456,7 +496,13 @@ class ControllerRouter:
             return wrapped
 
         # GRAPH_MATH
-        res = self._run_graph_math(claim, effort=effort, model_choice=model_choice, on_progress=on_progress)
+        res = self._run_graph_math(
+            claim,
+            effort=effort,
+            model_choice=model_choice,
+            allow_normalizer=allow_norm,
+            on_progress=on_progress,
+        )
         res["route"] = "GRAPH_MATH"
         res["route_source"] = route_source
         res["elapsed_sec"] = round(time.perf_counter() - t0, 2)
